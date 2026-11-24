@@ -5,6 +5,7 @@ description: >-
   code review, and project continuity. Connect the overall goal, responsibilities,
   state contracts, actual consumers, change impact, and verification.
   Use and update project ledgers, key timelines, and task records as needed.
+  When a discussion proposes reusing an entry point, permission or approach for a different object or purpose, breath can retrieve the scope of the original decision.
   Applies to new and existing software projects without prescribing a stack,
   module count, or role workflow. Pure translation, casual conversation,
   and text work unrelated to engineering behavior do not trigger the full analysis.
@@ -79,6 +80,7 @@ Do not append an entry for each message or action. Retain key turning points, va
 | How to divide responsibilities, form an overall design, and justify complexity | [01](references/01-judgment.md) |
 | How far to trace impact, what to verify, and when to stop | [02](references/02-impact-and-evidence.md) |
 | Record units, current understanding, timelines, and stale information | [03](references/03-ledger-and-timeline.md) |
+| A proposal assumes a particular entry point, owner or dependency, and the current material leaves that assumption open | Use [breath](scripts/breath.py) with the object and proposed action to find the original decision and its scope. [How to look it up](references/03-ledger-and-timeline.md#recall-decisions) |
 | Planning with incomplete code knowledge, handoff, and review | [04](references/04-planning-review-and-handoff.md) |
 | Everyday use, loading checks, observation, and counterexamples | [Usage and evaluation · 05](references/05-usage-and-evaluation.md) |
 | Supporting source, changes, practice, authors, and licenses | [06](references/06-case-evidence.md) |

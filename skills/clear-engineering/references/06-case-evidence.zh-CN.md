@@ -169,6 +169,7 @@ Codified Context 的 `save-system.md` 页面自带 `last-verified: 2026-02-15` �
 
 | 项目或材料与地址 | 作者／公开维护方 | 本库采用什么、位置在哪里 | 核实到的许可及第一手依据 |
 |---|---|---|---|
+| [Ombre-Brain](https://github.com/P0luz/Ombre-Brain/blob/115d831d979bf67efc7150f976e2cb34c333c935/src/tools/breath/search.py) | P0lar1zzZ | 独立运行的 [breath](../scripts/breath.py) 借用其话题评分。可选的本机聊天适配直接使用上游混合检索和自动筛选逻辑，查询项目已登记的台账原段。 | [MIT](https://github.com/P0luz/Ombre-Brain/blob/115d831d979bf67efc7150f976e2cb34c333c935/LICENSE) |
 | [女娲.skill / nuwa-skill](https://github.com/alchaincyf/nuwa-skill) | 花叔 Huashu（alchaincyf） | 第 6 节的研究方法启发；未收录上游 Skill、模板或媒体 | [MIT；版权行 2026 Huashu（花叔）](https://raw.githubusercontent.com/alchaincyf/nuwa-skill/main/LICENSE) |
 | [Git](https://github.com/git/git) | Git 贡献者；本例引入提交作者 Derrick Stolee，回归测试与修复作者 René Scharfe，相关提交由 Junio C Hamano 集成 | 第 1 节的提交链、行为分析及文件／符号定位；没有附带 Git 实现或测试文件 | [所引固定版本 COPYING：GPL v2，除非另有明确声明](https://raw.githubusercontent.com/git/git/c8ad9d04c6a51cb5c73ebc9e42b627314eeafe2f/COPYING) |
 | [SQLite](https://www.sqlite.org/) | Richard Hipp 及 SQLite 作者与维护者 | 第 2 节的架构、不变量与测试方法概括 | [交付代码及文档为公有领域；构建脚本等可能另有许可](https://www.sqlite.org/copyright.html) |

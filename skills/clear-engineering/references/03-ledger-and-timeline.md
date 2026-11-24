@@ -62,6 +62,39 @@ For example: "Service availability was treated as user access; account-filter ev
 
 Write each turning point once, within the relevant behavior or task if appropriate. The project ledger needs only those that affect overall understanding.
 
+<a id="recall-decisions"></a>
+
+When writing a correction, ask “What had we already chosen, and which part of that decision did we just reverse?” If a chosen direction changes, add `#方向变更` to the decision paragraph. If a previously adopted or scheduled approach is explicitly withdrawn, use `#方案否决`. Keep its scope and any recorded reason there. Name the phase if the decision applies only to that phase. Initial choices and delivery receipts need no tag. There is no need to go back through the ledger to add tags.
+
+When a proposed step depends on an assumption the current material leaves open, look up the object and action together. From a configured project root, run `python -B <skill>/scripts/breath.py --query "object and proposed action"`. Read the returned paragraph to judge whether its scope fits. A shared word alone is too little to go on. An empty result leaves the question open.
+
+The optional project-root file `.ce-breath-sources` lists one relative ledger path per line. To select sources directly, pass `--source FILE` (repeatable) or `--index NAV_JSON` for an existing navigation index.
+
+For automatic recall, use an activated Python 3.11 environment and a pinned checkout of P0lar1zzZ’s Ombre-Brain.
+
+```
+git clone https://github.com/P0luz/Ombre-Brain.git
+git -C Ombre-Brain checkout --detach 115d831d979bf67efc7150f976e2cb34c333c935
+python -m pip install -r Ombre-Brain/requirements.txt
+```
+
+Copy `ledger_breath.py`, `ledger_worker.py` and `scope_reranker.py` from this release’s `integrations/ombre-brain/` into `Ombre-Brain/src/`. Keep the full upstream checkout, including the root `VERSION` and `config.example.yaml`. The adapter uses its hybrid search and automatic surfacing policy. [Adapter files and upstream MIT notice](https://github.com/KrisZhao23/shoushouba-azu/tree/main/integrations/ombre-brain)
+
+Run a local BGE-M3 service with an OpenAI-compatible embeddings API. For example, with local Ollama running, download the model with `ollama pull bge-m3` and save `{"base_url":"http://127.0.0.1:11434/v1","model":"bge-m3","dimensions":1024}` in a private `endpoint.json`. For another local service, use the model ID it serves (for example `BAAI/bge-m3`) and add `api_key` if required. The worker checks the 1,024 dimensions on startup. If the first model load times out, send a local embedding request to warm it and then start the worker again. [Ollama BGE-M3](https://ollama.com/library/bge-m3) · [Local API](https://docs.ollama.com/api/openai-compatibility)
+
+Register the relative ledger paths in the project’s `.ce-breath-sources`. Use absolute paths in the two commands below. Run the first in a separate terminal, with the cache and descriptor in a private user directory. Register the second command for the project’s `UserPromptSubmit` event and approve it in the host.
+
+```text
+"<python-with-ombre-dependencies>" -X utf8 "<ombre-checkout>/src/ledger_worker.py" serve --project "<project>" --endpoint "<endpoint.json>" --cache-dir "<cache>" --descriptor "<private-dir>/worker.json"
+"<python>" -I -X utf8 "<skill>/scripts/breath.py" --hook --project "<project>" --ombre-src "<ombre-checkout>/src" --worker "<private-dir>/worker.json"
+```
+
+In a linked Git worktree, check the hook list in that worktree before approving the command. If the host does not load a worktree-local hook file, register the command through a plugin enabled only in that worktree. Check a sibling checkout too if it shares the same repository.
+
+If similar wording recalls a different activity, try the optional local reranker. In the worker environment run `python -m pip install onnxruntime tokenizers`. Download both pinned model files into one directory, keeping the filenames, and add `--reranker-dir "<model-directory>"` to the worker command. Try a familiar decision expressed differently and a separate activity that uses the same words. The filter can miss relevant passages, especially when a message asks about two things at once. [model_int8.onnx](https://huggingface.co/Xenova/bge-reranker-base/resolve/280bcc27a84e0b898c251e06fddb25171bd9b101/onnx/model_int8.onnx) · [tokenizer.json](https://huggingface.co/Xenova/bge-reranker-base/resolve/280bcc27a84e0b898c251e06fddb25171bd9b101/tokenizer.json)
+
+Each turn searches the current message against the tagged passages in the registered ledgers. A match returns the current file, line and original passage. A bare acknowledgement such as “continue” passes through silently. Edits and tag removals take effect on the next lookup. To inspect a result, replace `--hook` with `--query "object and proposed action"`. To stop the worker, run `ledger_worker.py stop --descriptor "<private-dir>/worker.json"` with the same Python.
+
 ## 6. Record only the time detail needed to locate events
 
 Distinguish occurrence, recording, implementation, or verification times when relevant. Do not give a completion time to something that has not happened. Leave unknown dates or time zones unknown, or give a supported interval. Timestamps do not prove causation, and a later entry is not automatically more valid.

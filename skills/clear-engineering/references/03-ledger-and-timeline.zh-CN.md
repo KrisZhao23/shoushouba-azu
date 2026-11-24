@@ -62,6 +62,39 @@
 
 关键转折只写一处，可放在相关行为或任务中；项目级台账仅收录影响整体认识的部分。
 
+<a id="recall-decisions"></a>
+
+写纠偏决定时问一句：“我们原来已经定了什么，这次撤掉或换掉的具体是哪一部分？”原先选定的方向换了，就在这次决定的原段标 `#方向变更`。原先已采用或安排的做法被明确撤回，就标 `#方案否决`。适用范围和当时已知的理由留在原段。决定只管某一期，就写清哪一期，往后是否采用留待以后决定。首次选型和交付回执无需打标，也不用回头补标整本台账。
+
+提议中的一步依赖某个前提，手边材料却说不清它现在是否成立时，把对象和那一步一起查。在已配置的项目根目录运行 `python -B <skill>/scripts/breath.py --query "正在谈的对象和做法"`。找到原段，就看当时改的是哪一步、这次是否适用。只碰巧用了同一个词，照常聊。查不到时，这个前提仍待确认。
+
+项目根目录可用 `.ce-breath-sources` 列出来源，每行一个台账相对路径。也可用 `--source FILE` 指定一个或多个来源（每个文件写一次），或用 `--index NAV_JSON` 指向现有导航索引。
+
+要让 Codex 在聊天中自动回查，先启用 Python 3.11 虚拟环境，取 P0lar1zzZ 的 Ombre-Brain 固定版本。
+
+```
+git clone https://github.com/P0luz/Ombre-Brain.git
+git -C Ombre-Brain checkout --detach 115d831d979bf67efc7150f976e2cb34c333c935
+python -m pip install -r Ombre-Brain/requirements.txt
+```
+
+把本次 c-e 发布包 `integrations/ombre-brain/` 中的 `ledger_breath.py`、`ledger_worker.py` 和 `scope_reranker.py` 复制到 `Ombre-Brain/src/`。保留完整的上游目录，包括根目录的 `VERSION` 和 `config.example.yaml`。适配脚本复用上游的混合检索和自动提示策略。[适配脚本和上游 MIT 许可](https://github.com/KrisZhao23/shoushouba-azu/tree/main/integrations/ombre-brain)
+
+在本机启动提供 OpenAI 兼容向量接口的 BGE-M3 服务。例如本地 Ollama 已启动时，运行 `ollama pull bge-m3` 下载模型，把 `{"base_url":"http://127.0.0.1:11434/v1","model":"bge-m3","dimensions":1024}` 存到自己的 `endpoint.json`。使用其他本机服务时填它实际提供的模型名（如 `BAAI/bge-m3`），按需加 `api_key`。检索进程启动时会核对返回的向量是否为 1024 维。若首次加载模型超时，先向本机服务发一次向量请求，再启动检索进程。[Ollama BGE-M3](https://ollama.com/library/bge-m3) · [本地接口](https://docs.ollama.com/api/openai-compatibility)
+
+先在项目根目录的 `.ce-breath-sources` 登记台账相对路径。下面两条命令均填绝对路径。在单独的终端运行第一条，缓存和 `worker.json` 放在自己的私有目录。把第二条登记到本项目的 `UserPromptSubmit` 事件，在宿主中核准。
+
+```text
+"<装有 Ombre 依赖的 Python>" -X utf8 "<Ombre 目录>/src/ledger_worker.py" serve --project "<项目目录>" --endpoint "<连接文件.json>" --cache-dir "<缓存目录>" --descriptor "<私有目录>/worker.json"
+"<Python>" -I -X utf8 "<技能目录>/scripts/breath.py" --hook --project "<项目目录>" --ombre-src "<Ombre 目录>/src" --worker "<私有目录>/worker.json"
+```
+
+使用 Git 关联工作树时，先在目标工作树的钩子列表中找到这条命令，再核准。如果宿主没有加载该目录的钩子文件，可以用仅在该工作树启用的项目插件登记。仓库还有其他工作树时，也到其中一个核对，确认它没有启用这条命令。
+
+如果日常聊天常带回用词相近、用途却不同的原段，可以在本机加一次筛选。在检索进程使用的环境运行 `python -m pip install onnxruntime tokenizers`。下载下面两个配套文件，按原文件名放在同一目录，启动检索进程时加 `--reranker-dir "<模型目录>"`。把熟悉的决定换种说法，再问一件用词相近的无关事情。筛选也可能漏掉相关原段，尤其是一句话同时问两件事时。[model_int8.onnx](https://huggingface.co/Xenova/bge-reranker-base/resolve/280bcc27a84e0b898c251e06fddb25171bd9b101/onnx/model_int8.onnx) · [tokenizer.json](https://huggingface.co/Xenova/bge-reranker-base/resolve/280bcc27a84e0b898c251e06fddb25171bd9b101/tokenizer.json)
+
+每轮用当条消息查已登记台账里的带标原段。命中才带回当前的文件、行号和原文。只说“继续”等简短回应时保持安静。改文或撤标后，下次查询就按新原文处理。要单独查看检索结果，把 `--hook` 换成 `--query "正在谈的对象和做法"`。停用检索进程时，用启动时的 Python 运行 `ledger_worker.py stop --descriptor "<私有目录>/worker.json"`。
+
 ## 6. 时间只写到足以定位
 
 需要区分时，说明发生、记录、实现或验证的不同时间；未发生的事不填完成时间。不知道日期或时区就保留未知或可确认区间。时间戳不能证明因果，后写也不代表更有效。

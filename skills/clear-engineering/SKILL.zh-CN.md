@@ -4,6 +4,7 @@ description: >-
   工程设计、计划、编码、调试、重构、设计审核、代码审核与项目接续。
   将整体目标、责任、状态契约、真实消费者、变化影响和验证连接起来，
   按需使用并修正项目台账、关键演变时间线及任务记录。
+  聊到把已有入口、权限或做法用到另一对象或用途时，可用 breath 查原决定是否也适用。
   适用于新建和存量软件项目，不规定技术栈、模块数量或角色流程；
   纯翻译、闲聊与不涉及工程行为的文字处理不触发全套分析。
 ---
@@ -77,6 +78,7 @@ description: >-
 | 责任怎样分，整体怎样形成，复杂度怎样取舍 | [01](references/01-judgment.zh-CN.md) |
 | 影响查到哪里，如何选择验证与停止 | [02](references/02-impact-and-evidence.zh-CN.md) |
 | 记录单位、当前说明、时间线与过期 | [03](references/03-ledger-and-timeline.zh-CN.md) |
+| 聊到某个做法得走哪个入口、找谁或用什么依赖，手边材料却没说这个前提是否还成立 | 把正在谈的对象和做法交给 [breath](scripts/breath.py)，找回当时的决定和适用范围。[怎样查](references/03-ledger-and-timeline.zh-CN.md#recall-decisions) |
 | 不完全了解代码时怎样计划，怎样交接与审核 | [04](references/04-planning-review-and-handoff.zh-CN.md) |
 | 日常怎样使用、核实加载，怎样观察和反驳 | [使用与观察说明·05](references/05-usage-and-evaluation.zh-CN.md) |
 | 哪些源码、变更和实践支持判断，作者与许可在哪里 | [06](references/06-case-evidence.zh-CN.md) |
