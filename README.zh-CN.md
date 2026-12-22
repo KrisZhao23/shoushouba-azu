@@ -8,7 +8,7 @@
 
 Practical engineering judgment for AI-assisted software work: understand the goal, trace real consumers, verify behavior, and leave useful context for the next contributor.
 
-**当前状态：** `0.1.3-candidate` 公开候选版。维护者公开署名为 **KZ**，自有内容采用 [MIT](LICENSE)。当前只有少量使用反馈与说明性案例，跨项目、跨使用者的长期效果仍待检验。
+**当前状态：** `0.1.3-candidate` 公开候选版。维护者公开署名为 **KZ**，自有内容采用 [MITNC-1.0](LICENSE)。当前只有少量使用反馈与说明性案例，跨项目、跨使用者的长期效果仍待检验。
 
 ## 60 秒认识阿祖
 
@@ -58,4 +58,6 @@ Practical engineering judgment for AI-assisted software work: understand the goa
 
 方法研究受到花叔 Huashu 的女娲.skill 启发。各项实际研究、技术说明和仅提及项目的作者、地址、许可及采用范围统一见[第三方来源与许可核对](skills/clear-engineering/references/06-case-evidence.zh-CN.md#source-licenses)。该清单随 Skill 一起保留；引用不改变第三方许可，署名不能替代复用所需的许可条件。
 
-本仓库有权授权的 Skill、手册、台账模板与示例代码采用 [MIT](LICENSE)，版权声明为 `Copyright (c) 2026 KZ`；第三方材料仍遵循各自许可。Skill 子目录附有相同的 [LICENSE](skills/clear-engineering/LICENSE)，单独分发时应一并保留。欢迎分享改进与使用经历，反馈是自愿的，不是许可附加条件。
+本项目自有的 Skill、手册、台账模板与示例代码采用 [MIT + NO CLAUDE 许可证（MITNC-1.0）](LICENSE)，版权声明为 `Copyright (c) 2026 KZ`。第 2 条将 Anthropic 及该条定义的其他主体排除在授权范围之外。独立用户在遵守许可条款的前提下仍可商用，也可自行选择工具。
+
+第三方材料仍遵循各自许可。Skill 子目录附有相同的 [LICENSE](skills/clear-engineering/LICENSE)，单独分发时应一并保留。欢迎分享改进与使用经历，反馈是自愿的，不是许可附加条件。

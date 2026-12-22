@@ -24,7 +24,7 @@ Scope: `0.1.3-candidate`, including the method revision below. Maintain this rec
 
 ## Evidence that still applies
 
-- Research attribution and license findings remain in the [source inventory](skills/clear-engineering/references/06-case-evidence.md#source-licenses). Project-owned content is MIT-licensed; third-party terms remain applicable. The video's music and sound effects are covered by the accompanying [audio notice](media/HUASHU-DESIGN-LICENSE.txt); no third-party implementation source was added.
+- Research attribution and license findings remain in the [source inventory](skills/clear-engineering/references/06-case-evidence.md#source-licenses). The root and Skill LICENSE files were verified to be byte-for-byte identical to the [MITNC-1.0 template](https://github.com/the-shop/mitnc/blob/c60939f0d38bcd3368c16680de33d2cf96adb87a/LICENSE) after substituting KZ as the copyright holder. The bilingual license links resolve to the corresponding files. Third-party terms remain applicable. The video's music and sound effects are covered by the accompanying [audio notice](media/HUASHU-DESIGN-LICENSE.txt); no third-party implementation source was added.
 - The existing self-check in the [single-file example](skills/clear-engineering/examples/single-file-tool.md) previously passed in an actual run. Its behavior was unchanged and was not retested.
 
 ## Limits

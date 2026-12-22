@@ -24,7 +24,7 @@
 
 ## 仍适用的依据
 
-- 研究来源、作者与许可核查见[来源说明](skills/clear-engineering/references/06-case-evidence.zh-CN.md#source-licenses)。自有内容采用 MIT；第三方许可不被替换。视频音乐与音效的许可见随附[音频素材说明](media/HUASHU-DESIGN-LICENSE.txt)，没有新增第三方实现源码。
+- 研究来源、作者与许可核查见[来源说明](skills/clear-engineering/references/06-case-evidence.zh-CN.md#source-licenses)。已核对根目录和 Skill 目录的两份 LICENSE，均与版权人换为 KZ 后的 [MITNC-1.0 上游模板](https://github.com/the-shop/mitnc/blob/c60939f0d38bcd3368c16680de33d2cf96adb87a/LICENSE) 逐字节一致。中英文许可链接均指向对应文件。第三方材料保留各自许可。视频音乐与音效的许可见随附[音频素材说明](media/HUASHU-DESIGN-LICENSE.txt)，没有新增第三方实现源码。
 - [单文件示例](skills/clear-engineering/examples/single-file-tool.zh-CN.md)的既有自检曾实际通过；示例行为未变，未重复运行。
 
 ## 边界

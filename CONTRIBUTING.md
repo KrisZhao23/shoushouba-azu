@@ -28,4 +28,4 @@ Maintain shared constraints at their primary explanation and link to them elsewh
 
 Keep the English and Chinese counterparts aligned when meaning changes. One issue or contribution can cover both languages; no duplicate reports are needed. A translation should preserve conditions, exceptions, authorization, and evidence limits without silently strengthening recommendations into requirements.
 
-Contributions of original text or code intended for inclusion are offered under [MIT](LICENSE); ensure you have the right to grant that license. Identify sources and licenses for third-party materials rather than replacing them with this project's license. Ordinary issue feedback does not require code contributions or copyright assignment.
+Contributions of original text or code intended for inclusion are offered under [MITNC-1.0](LICENSE). Ensure you have the right to grant that license. Identify sources and licenses for third-party materials rather than replacing them with this project's license. Ordinary issue feedback does not require code contributions or copyright assignment.
