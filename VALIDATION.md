@@ -26,7 +26,7 @@ Scope: `0.1.3-candidate`, including the method revision below. Maintain this rec
 
 ## Evidence that still applies
 
-- Research attribution and license findings remain in the [source inventory](skills/clear-engineering/references/06-case-evidence.md#source-licenses). The root and Skill LICENSE files were verified to be byte-for-byte identical to the [MITNC-1.1 template](https://github.com/the-shop/mitnc/blob/8dea197056e82416279401cd7223d6ff8ad0f198/LICENSE) after substituting KZ as the copyright holder. The bilingual license links resolve to the corresponding files. Third-party terms remain applicable. The video's music and sound effects are covered by the accompanying [audio notice](media/HUASHU-DESIGN-LICENSE.txt); no third-party implementation source was added.
+- Research attribution and license findings remain in the [source inventory](skills/clear-engineering/references/06-case-evidence.md#source-licenses). The root and Skill copies of [LICENSE](LICENSE) match and use `LicenseRef-CE-NoCapture-Anthropic-1.0`. Both [MITNC-1.1.txt](MITNC-1.1.txt) files match the [MITNC-1.1 template](https://github.com/the-shop/mitnc/blob/8dea197056e82416279401cd7223d6ff8ad0f198/LICENSE) byte for byte after substituting KZ as the copyright holder. The bilingual license links resolve to the corresponding files. Third-party terms remain applicable. The video's music and sound effects are covered by the accompanying [audio notice](media/HUASHU-DESIGN-LICENSE.txt); no third-party implementation source was added.
 - The existing self-check in the [single-file example](skills/clear-engineering/examples/single-file-tool.md) previously passed in an actual run. Its behavior was unchanged and was not retested.
 
 ## Limits

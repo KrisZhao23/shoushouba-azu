@@ -6,7 +6,7 @@ Do the work clearly. Stop when it is enough.
 
 A reusable engineering-judgment Skill and companion handbooks for AI-assisted software work. Understand the goal and existing implementation, clarify responsibilities and state, trace actual consumers, verify changes, and leave enough context for the next contributor.
 
-**Status:** Public candidate `0.1.3-candidate`. **KZ** maintains this project and licenses its original content under [MITNC-1.1](LICENSE). We have limited usage feedback and illustrative examples. Long-term results across projects and users still need to be tested.
+**Status:** Public candidate `0.1.3-candidate`. **KZ** maintains this project and licenses its original content under [CE No Capture with Anthropic Exclusion 1.0](LICENSE). We have limited usage feedback and illustrative examples. Long-term results across projects and users still need to be tested.
 
 ## Watch the 60-second intro
 
@@ -56,6 +56,10 @@ This project was developed collaboratively by the maintainer and AI assistants, 
 
 The research approach was inspired by Huashu's (花叔) Nuwa Skill. Authors, URLs, licenses, and the scope of use for actual research sources, technical references, and projects merely mentioned are collected in the [third-party attribution and license review](skills/clear-engineering/references/06-case-evidence.md#source-licenses). This inventory stays inside the Skill package. Attribution does not replace the license conditions required for reuse.
 
-The project’s own Skill, handbooks, ledger templates, and example code are available under the [MIT + No Capture License (MITNC-1.1)](LICENSE), `Copyright (c) 2026 KZ`. This source-available license permits commercial use for eligible users under its terms. NC stands for No Capture. Section 2 defines exclusions based on conduct, along with exceptions and conditions for reinstatement.
+The project's own Skill, handbooks, ledger templates, and example code use a [project-specific license](LICENSE) (`LicenseRef-CE-NoCapture-Anthropic-1.0`), `Copyright (c) 2026 KZ`. It retains the conduct-based exclusions and attribution requirements of [MITNC-1.1](MITNC-1.1.txt) and adds the restriction below. Both files form a single license.
 
-Third-party materials retain their own licenses. An identical [LICENSE](skills/clear-engineering/LICENSE) is included in the Skill subdirectory and must accompany separate distributions. Sharing improvements and experiences is welcome and voluntary, not an additional license condition.
+Anthropic, PBC and entities that directly or indirectly control it, are controlled by it, or share common control with it are excluded regardless of conduct. The cure and reinstatement provisions in Section 2(e) do not remove this independent exclusion.
+
+Eligible users may still use the work commercially under the terms. Section 2(d) lets independent, non-excluded users choose any third-party AI service for their own permitted purposes. The service may process the material on their behalf only within the limits of that section. Earlier copies retain their original terms.
+
+Third-party materials retain their own licenses. Distribute the Skill with both [LICENSE](skills/clear-engineering/LICENSE) and [MITNC-1.1.txt](skills/clear-engineering/MITNC-1.1.txt). Sharing improvements and experiences is welcome and voluntary, not an additional license condition.
