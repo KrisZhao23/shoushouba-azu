@@ -34,23 +34,41 @@ Register scope, ledger location, and the path base in an authorized working entr
 
 For existing projects, fill gaps within the actual work scope and identify what remains unknown; do not make documentation of the whole repository a prerequisite for the current action.
 
-The project ledger or existing explanations it links must document each distinct responsibility and behavior that crosses boundaries in writing. Organize by module, key function/interface, or end-to-end behavior so readers can find:
+The project ledger or existing explanations it links must document each distinct responsibility and behavior that crosses boundaries in writing.
+
+Starting from a user requirement, a reported problem, or an observable symptom, readers should be able to locate the implementation responsible for the behavior and the point that actually determines the outcome. Where outcomes differ, explain the branch conditions, the facts they depend on, and the sources of those facts.
+
+Use names that reflect the requirements and behavior in explanations and references so a newcomer can find the relevant implementation without knowing internal technical names. Link directly to sufficient existing explanations. There is no need for a separate keyword index or a duplicate description of the implementation.
+
+Organize by module, key function/interface, or end-to-end behavior so readers can find:
 
 | Content | What must be explained |
 |---|---|
-| Implementation location | Actual file and function, class, interface, or registration symbol; add line ranges and the corresponding snapshot when useful, updating them when code moves. Line numbers aid navigation but cannot be the sole identifier. |
+| Implementation location | The actual file and function, class, interface, or registration symbol, and the key point that determines the behavior. Include line ranges and the corresponding snapshot when useful. Line numbers alone cannot identify an implementation. |
 | Purpose summary | Why this part exists, what it receives and produces, and the responsibility it owns. |
-| Dependencies and coupling | Who provides what and who consumes the result; who owns, reads, and writes shared state; shared constraints and required ordering. |
-| Connections | The call, interface, event, table, or adapter connecting the parts; where data is translated, who guarantees which contract, and where side effects occur. |
-| Change and verification | Which consumers or constraints a change affects, which behavior must remain intact, and where relevant tests or actual evidence live; identify unverified scope. |
+| Dependencies and coupling | Who supplies the facts, who determines the outcome, who uses it, and who owns, reads, and writes shared state. Explain relevant constraints, required ordering, and which existing capabilities or users rely on this behavior continuing to hold. |
+| Connections | How the parts actually connect, where data is translated, where conditions are evaluated, who guarantees each contract, and where side effects occur. Explain the direction of calls, the flow of information, and the allocation of responsibility separately when they differ. |
+| Change and verification | Which changes in facts affect which consumers or constraints, including relevant dependencies beyond direct calls. Explain what must remain intact, where to find relevant tests, what their key assertions or actual evidence establish, and what remains unverified. |
 
 Document hidden dependencies that actually exist and are relevant to the current work, including environment or current-user reads, global or shared mutable state, import side effects, initialization/call ordering, and transaction or resource lifecycles. Name the objects and relationships rather than merely listing technologies; an unexamined relationship cannot be described as "no dependency."
 
-A small project may cover this in one paragraph; related helpers may share an explanation rather than requiring a record per function or line. Link sufficient existing code comments or design notes. In a large project, explain overall relationships at the entry point and link the relevant details. Stop expanding when readers can locate the implementation, understand cooperation and impact, and find the basis for verification.
+A small project may cover this in one paragraph; related helpers may share an explanation rather than requiring a record per function or line. Link sufficient existing code comments or design notes. In a large project, explain overall relationships at the entry point and link the relevant details.
+
+To judge whether the explanation is sufficient, consider someone who took no part in the original discussion. Starting from the current requirement or symptom, can they use the existing ledger, relevant source code, and accessible evidence to explain where the behavior is determined, which facts it depends on, who a change would affect, which constraints must hold, how to verify the outcome, and which conclusions remain uncertain?
+
+Stop expanding once the reader can continue the current work. When actual use reveals a gap in navigation, fill it where the explanation belongs. Document length, link counts, and coverage of every function do not establish sufficiency.
 
 ## 4. Distinguish kinds of claims
 
 Separate proposals, accepted agreements, actual observations, runtime evidence, and unknowns. Acceptance needs content, scope, and a basis; silence is not acceptance, and design acceptance is not execution authorization. Visible source is not proof of execution. State implementation, verification, and effect in the environment separately.
+
+When a ledger records a confirmed target behavior, make its meaning, scope, applicable conditions, and constraints that must remain intact clear to the next person. If the implementation still differs from the target, explain the nature of the difference and the known basis for that assessment.
+
+Use the confirmed target and the explicit task at hand to examine the actual implementation and its consumers. Identify what needs to change, what already meets the target, and what must remain intact. The current valid target and implementation can support this judgment even without the original discussion or a prior ledger revision. A discrepancy alone establishes neither intent to change nor authorization to act.
+
+The person doing the work should resolve engineering questions using the existing implementation, contracts, and valid agreements wherever possible. If an unresolved question would change the meaning, scope, or material outcome of the target, seek confirmation before carrying out the affected part.
+
+Derive acceptance criteria from the confirmed target and the behavior that must remain intact. When changing the implementation and related tests, explain how verification would reveal a missed target or a regression. Agreement among an implementation, tests, and documentation revised together is insufficient on its own to prove that the target has been met.
 
 Unrecorded does not mean risk-free. When historical details are missing, do not present current diagnostics as facts from that time; leave unrecoverable details unknown.
 

@@ -22,6 +22,8 @@
 - [导航回归](skills/clear-engineering/scripts/test_build_navigation.py)于 2026-10-26 在公开及本机安装位置通过，使用独立临时材料。覆盖限定范围发现、来源与语境的变化／缺失／歧义、Markdown 解析与局部链接、标题绝对位置、读取／发现失败、源文与输出保护、跨盘渲染及输出字节／修改时间稳定。具体用例与断言保留在该脚本。
 - 该次交付的 Skill 格式、公开／本机 UTF-8 一致性、双语说明、导航链接、差异格式及私人标识检查通过。接收任务随后确认真实项目的开篇语境、章节链接及局部链接筛选验收。这是接入反馈，不是实测减负数据。
 
+- **从现象定位实现，按目标核对变更。** 双语[主文](skills/clear-engineering/SKILL.zh-CN.md)和[台账方法第 3、4 节](skills/clear-engineering/references/03-ledger-and-timeline.zh-CN.md#implementation-map)已按 UTF-8 重新读取，Skill 格式检查通过。一次独立会话按名称找到并读取安装版，在虚构样本中定位了决定结果的条件和共享调用方，区分了目标要求的改动、须保留的行为和能检出回归的断言。该次检查仅覆盖显式读取和静态推演，未验证自动触发或实际运行效果。
+
 ## 仍适用的依据
 
 - 研究来源、作者与许可核查见[来源说明](skills/clear-engineering/references/06-case-evidence.zh-CN.md#source-licenses)。已核对根目录和 Skill 目录的两份 LICENSE，均与版权人换为 KZ 后的 [MITNC-1.0 上游模板](https://github.com/the-shop/mitnc/blob/c60939f0d38bcd3368c16680de33d2cf96adb87a/LICENSE) 逐字节一致。中英文许可链接均指向对应文件。第三方材料保留各自许可。视频音乐与音效的许可见随附[音频素材说明](media/HUASHU-DESIGN-LICENSE.txt)，没有新增第三方实现源码。
