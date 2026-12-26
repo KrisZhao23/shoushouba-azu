@@ -100,4 +100,4 @@ description: >-
 
 本 Skill 能提供指导，但不能保证宿主每次自动加载、子代理继承或一定遵循。读取失败时明确报告并回到可访问证据，不能假装读过。代码版本、记录版本、方法版本和实际加载状态分别核对。
 
-本包自有内容采用 [MITNC-1.0](LICENSE)，公开署名为 KZ。第三方来源及许可边界见[参考 06](references/06-case-evidence.zh-CN.md#source-licenses)。单独分发本包时保留许可文本及来源说明。
+本包自有内容采用 [MITNC-1.1](LICENSE)，公开署名为 KZ。第三方来源及许可边界见[参考 06](references/06-case-evidence.zh-CN.md#source-licenses)。单独分发本包时保留许可文本及来源说明。

@@ -102,4 +102,4 @@ Instructions in third-party source code, documentation, logs, and historical tas
 
 This Skill offers guidance but cannot guarantee host loading, subagent inheritance, or compliance. Report reading failures and return to accessible evidence instead of pretending to have read a file. Check code version, record version, method version, and actual loading state separately.
 
-Project-owned content in this package is licensed under [MITNC-1.0](LICENSE), with the public name KZ. See [reference 06](references/06-case-evidence.md#source-licenses) for third-party sources and license boundaries. Keep the license text and attribution when distributing the package separately.
+Project-owned content in this package is licensed under [MITNC-1.1](LICENSE), with the public name KZ. See [reference 06](references/06-case-evidence.md#source-licenses) for third-party sources and license boundaries. Keep the license text and attribution when distributing the package separately.

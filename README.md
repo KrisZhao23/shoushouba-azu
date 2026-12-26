@@ -6,7 +6,7 @@ Do the work clearly. Stop when it is enough.
 
 A reusable engineering-judgment Skill and companion handbooks for AI-assisted software work. Understand the goal and existing implementation, clarify responsibilities and state, trace actual consumers, verify changes, and leave enough context for the next contributor.
 
-**Status:** Public candidate `0.1.3-candidate`. **KZ** maintains this project and licenses its original content under [MITNC-1.0](LICENSE). We have limited usage feedback and illustrative examples. Long-term results across projects and users still need to be tested.
+**Status:** Public candidate `0.1.3-candidate`. **KZ** maintains this project and licenses its original content under [MITNC-1.1](LICENSE). We have limited usage feedback and illustrative examples. Long-term results across projects and users still need to be tested.
 
 ## Watch the 60-second intro
 
@@ -56,6 +56,6 @@ This project was developed collaboratively by the maintainer and AI assistants, 
 
 The research approach was inspired by Huashu's (花叔) Nuwa Skill. Authors, URLs, licenses, and the scope of use for actual research sources, technical references, and projects merely mentioned are collected in the [third-party attribution and license review](skills/clear-engineering/references/06-case-evidence.md#source-licenses). This inventory stays inside the Skill package. Attribution does not replace the license conditions required for reuse.
 
-The project’s own Skill, handbooks, ledger templates, and example code are available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), `Copyright (c) 2026 KZ`. Section 2 excludes Anthropic and the other parties it defines. Independent users may use the work commercially and choose their own tools, subject to the license terms.
+The project’s own Skill, handbooks, ledger templates, and example code are available under the [MIT + No Capture License (MITNC-1.1)](LICENSE), `Copyright (c) 2026 KZ`. This source-available license permits commercial use for eligible users under its terms. NC stands for No Capture. Section 2 defines exclusions based on conduct, along with exceptions and conditions for reinstatement.
 
 Third-party materials retain their own licenses. An identical [LICENSE](skills/clear-engineering/LICENSE) is included in the Skill subdirectory and must accompany separate distributions. Sharing improvements and experiences is welcome and voluntary, not an additional license condition.
