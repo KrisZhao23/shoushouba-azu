@@ -261,6 +261,28 @@ def registered_records(args, root):
             for record, _ in records]
 
 
+# A request to check recall itself can get a high semantic score for an unrelated
+# operating procedure. Only in that case require a subject in the actual source.
+RECALL_CHECK = re.compile(
+    r"\bbreath\b|(?:自动|语义|台账|记忆|测试|验证).{0,8}(?:回查|召回|检索|找回)"
+    r"|(?:新窗|窗口|换窗|新会话|记忆|回查|召回).{0,10}(?:测试|试试|测下|验证)"
+    r"|(?:测试|验证|试试).{0,10}(?:记忆|新窗|换窗|新会话)", re.I)
+CHECK_WORDS = re.compile(
+    r"\bbreath\b|自动|问题|今天|几个|这次|能不能|不能|看看|测试|验证|一下|试试|记忆|回查|召回|检索|找回"
+    r"|全新|窗口|换窗|新窗|会话|伙伴|直接|告诉|不要|之前|以前|这些|内容", re.I)
+
+
+def decision_supported(query, row):
+    if not RECALL_CHECK.search(query):
+        return True
+    topic = words(CHECK_WORDS.sub(" ", query))
+    focus, _ = decision_terms(row["text"])
+    if clues(topic, focus):
+        return True
+    other = clues(topic, words(row["text"]))
+    return len(other) >= 2 or any(len(word) >= 4 for word in other)
+
+
 def ombre_recall(args, root, query):
     from contextlib import redirect_stdout
 
@@ -287,7 +309,8 @@ def ombre_recall(args, root, query):
     # Re-read the manifest and passages after retrieval. If a writer changes a
     # decision mid-turn, omit it; the following turn searches the new wording.
     current = {(r["file"], r["line"]): r for r in registered_records(args, root)}
-    return [r for r in hits if r == current.get((r["file"], r["line"]))]
+    return [r for r in hits if r == current.get((r["file"], r["line"]))
+            and decision_supported(query, r)]
 
 
 def hook_query(event, root):
@@ -315,6 +338,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--query", help="Specific topic or proposed approach under discussion")
+    mode.add_argument("--handoff", help="Check a delegated question against this project's active worker")
     mode.add_argument("--hook", action="store_true", help="Read a Codex UserPromptSubmit event from stdin")
     parser.add_argument("--source", action="append", default=[], help="Local Markdown file; repeatable")
     parser.add_argument("--index", action="append", default=[], help="Local c-e navigation JSON; repeatable")
@@ -325,6 +349,19 @@ def main():
     backend.add_argument("--worker", type=Path, help="Private descriptor of a running project-local worker")
     parser.add_argument("--cache-dir", type=Path, help="Private directory for rebuildable vectors")
     args = parser.parse_args()
+    if args.handoff is not None:
+        if args.project or args.endpoint or args.cache_dir or args.source or args.index:
+            parser.error("--handoff uses the registered worker from the current project root")
+        if bool(args.worker) != bool(args.ombre_src):
+            parser.error("Supply --ombre-src and --worker together or omit both for a paired installation")
+        if not args.handoff.strip():
+            parser.error("Expected a question about a decision")
+        home = Path(__file__).resolve().parents[1]
+        args.project = Path.cwd()
+        if not args.worker:
+            args.ombre_src = home / "ombre" / "src"
+            args.worker = home / "run" / "worker.json"
+        args.query = args.handoff
     connection = args.worker or args.endpoint
     semantic = bool(args.hook or args.project or args.ombre_src or connection or args.cache_dir)
     if semantic and not (args.project and args.project.is_absolute() and args.ombre_src
@@ -337,6 +374,12 @@ def main():
     try:
         if semantic:
             root = local_path(args.project)
+            if args.handoff is not None:
+                if linked_path(root) or (home / "disabled").exists():
+                    raise ValueError("Project recall disabled or directory is linked")
+                info = json.loads(checked_path(args.worker).read_text(encoding="utf-8"))
+                if root.resolve(strict=True) != Path(info["project"]):
+                    raise ValueError("Use the registered project root for delegated questions")
             query = hook_query(json.load(sys.stdin.buffer), root) if args.hook else args.query
             matches = ombre_recall(args, root, query) if query else []
             if args.hook:

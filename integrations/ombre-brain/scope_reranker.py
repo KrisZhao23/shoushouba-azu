@@ -25,6 +25,32 @@ def decision_views(row):
     return heading + "。" + "".join(sentences[:2]), title, first
 
 
+def enumerated_decisions(query, views):
+    """Recover distinct, explicitly named topics lost when a list gets one pair score."""
+    if len(query) > 160 or not re.search(r"、|以及|和|与", query):
+        return []
+    # Only short lists, not free-form clauses or negated instructions.
+    if re.search(r"[。；;！!\n]|(?:不要|排除|忽略|不含|不谈|除外|别查)", query):
+        return []
+    topics = re.split(r"、|以及|和|与", query.strip(" ？?"))
+    if not 2 <= len(topics) <= 6:
+        return []
+    topics[0] = re.sub(r"^(?:请问|关于|想问下|请查一下|请查|帮我查下)\s*", "", topics[0])
+    topics[-1] = re.split(r"[，,]|(?:这次|分别|之前|各自|现在|都|怎么|怎样|如何|有何|是什么|是否|能否)", topics[-1], 1)[0]
+    found = []
+    for part in topics:
+        part = part.strip(" 《》“”「」")
+        if not re.fullmatch(r"[\w +.-]{2,20}", part):
+            continue
+        word = re.compile(r"(?<![a-zA-Z0-9_])" + re.escape(part) + r"(?![a-zA-Z0-9_])", re.I | re.ASCII)
+        hits = [i for i, (_, title, _) in enumerate(views) if word.search(title)]
+        if not hits and len(part) >= 4:
+            hits = [i for i, (_, _, first) in enumerate(views) if word.search(first)]
+        if len(hits) == 1 and hits[0] not in found:
+            found.append(hits[0])
+    return found if len(found) > 1 else []
+
+
 class ScopeReranker:
     """One instance per project's worker. Only document views are cached."""
 
@@ -70,6 +96,9 @@ class ScopeReranker:
         if not rows or not query:
             return []
         views = [decision_views(row) for row in rows]
+        named_topics = enumerated_decisions(query, views)
+        if named_topics:
+            return [rows[i] for i in named_topics]
         if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_+.-]+", query):
             identifier = re.compile(r"(?<![\w])" + re.escape(query) + r"(?![\w])", re.I | re.ASCII)
             named = [row for row, (_, title, first) in zip(rows, views)

@@ -1,10 +1,24 @@
 from collections import OrderedDict
 from unittest import IsolatedAsyncioTestCase
 
-from scope_reranker import ScopeReranker, decision_views
+from scope_reranker import ScopeReranker, decision_views, enumerated_decisions
 
 
 class ScopeSelectionTest(IsolatedAsyncioTestCase):
+    async def test_named_topics_need_distinct_unambiguous_passages(self):
+        rows = [
+            {"title": "展馆", "text": "**星图借阅。** 天文图册要在馆内阅读。"},
+            {"title": "展馆", "text": "**底片运输。** 用泡棉内衬保护底片。"},
+            {"title": "展馆", "text": "**观测。** 只在晴天开放。"},
+        ]
+        ranker = ScopeReranker.__new__(ScopeReranker)
+        self.assertEqual(await ranker.select("底片运输、星图借阅和天文图册怎么定？", rows, None, .55),
+                         [rows[1], rows[0]])
+        views = [decision_views(row) for row in rows]
+        for query in ("不要查星图借阅和底片运输", "星图借阅和天文图册", "星图借阅与展馆"):
+            self.assertFalse(enumerated_decisions(query, views))
+        self.assertFalse(enumerated_decisions("星图借阅和底片运输", views + views[:1]))
+
     async def test_explicit_support_multi_object_and_two_view_fallback(self):
         rows = [
             {"title": "Shared heading", "text": "**Archive.** #changed Store the original. [ref](https://example.org/x)"},

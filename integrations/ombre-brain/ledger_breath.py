@@ -66,10 +66,7 @@ def _configure_local_client(client):
     client._client.follow_redirects = False
 
 
-async def recall(project, records, query, endpoint, cache_dir, reranker=None):
-    """Return exact current input rows in upstream rank order. Raise on lookup failure."""
-    if not query.strip():
-        return []
+def ledger_config(project, endpoint, cache_dir):
     base_url = _loopback_url(endpoint["base_url"])
     model, dim = endpoint["model"], int(endpoint["dimensions"])
     if not model or dim <= 0:
@@ -77,15 +74,77 @@ async def recall(project, records, query, endpoint, cache_dir, reranker=None):
     project_key = os.path.normcase(str(Path(project).resolve(strict=True)))
     config = yaml.safe_load((Path(__file__).resolve().parents[1] / "config.example.yaml")
                             .read_text(encoding="utf-8-sig"))
-    max_bytes = config.get("limits", {}).get("max_query_bytes", 0)
-    if max_bytes and len(query.encode("utf-8")) > max_bytes:
-        raise ValueError("Query exceeds the upstream byte limit")
     namespace = _digest(json.dumps([project_key, base_url, model, dim]))
     cache = Path(cache_dir).resolve() / namespace
     config["buckets_dir"] = str(cache)
     config["embedding"] = {"enabled": True, "db_path": str(cache / "vectors.sqlite3"),
                            "api_format": "openai_compat", "api_key": endpoint.get("api_key") or "local",
                            "base_url": base_url, "model": model, "dim": dim, "timeout_seconds": 5}
+    return config
+
+
+class LedgerIndex:
+    """One loop and one bounded, cancellation-independent fill for this worker's project."""
+
+    def __init__(self, config):
+        self.config = config
+        self.cache = config["buckets_dir"]
+        self.engine = EmbeddingEngine(config)
+        _configure_local_client(self.engine._backend._client)
+        self.task = None
+        self.pending = 0
+        self.fill_error = None
+
+    async def close(self):
+        if self.task and not self.task.done():
+            self.task.cancel()
+            await asyncio.gather(self.task, return_exceptions=True)
+        await self.engine._backend._client.close()
+
+    async def _fill(self, missing):
+        # Never delete from a snapshot. Only the live foreground lookup prunes.
+        async with asyncio.timeout(90):
+            for key, text in missing.items():
+                async with _filesystem_turn(self.cache, "ledger-recall"):
+                    if self.engine.list_content_hashes().get(key) != key:
+                        if not await self.engine.generate_and_store(key, text):
+                            raise RuntimeError("Could not index a current decision")
+                self.pending -= 1
+
+    def _finished(self, task):
+        # A caller may already have reached its deadline.
+        if not task.cancelled():
+            exc = task.exception()
+            self.fill_error = type(exc).__name__ if exc else None
+
+    async def ensure(self, bodies):
+        # Callers share the running fill. Recheck their own snapshot after a join.
+        while True:
+            if self.task and not self.task.done():
+                await asyncio.shield(self.task)
+                continue
+            async with _filesystem_turn(self.cache, "ledger-recall"):
+                known = self.engine.list_content_hashes()
+                missing = {k: t for k, t in bodies.items() if known.get(k) != k}
+                if not missing:
+                    return
+                if not self.task or self.task.done():
+                    self.pending = len(missing)
+                    self.fill_error = None
+                    self.task = asyncio.create_task(self._fill(missing))
+                    self.task.add_done_callback(self._finished)
+            await asyncio.shield(self.task)
+
+
+async def recall(project, records, query, endpoint, cache_dir, reranker=None, *, index=None):
+    """Return exact current input rows in upstream rank order. Raise on lookup failure."""
+    if not query.strip():
+        return []
+    config = index.config if index else ledger_config(project, endpoint, cache_dir)
+    cache = Path(config["buckets_dir"])
+    max_bytes = config.get("limits", {}).get("max_query_bytes", 0)
+    if max_bytes and len(query.encode("utf-8")) > max_bytes:
+        raise ValueError("Query exceeds the upstream byte limit")
     buckets, bodies, record_hashes, sources = [], {}, {}, {}
     for row in records:
         text, title = row["text"], row["title"]
@@ -105,20 +164,19 @@ async def recall(project, records, query, endpoint, cache_dir, reranker=None):
 
     if not buckets and not cache.is_dir():
         return []
-    # The upstream OS lease also protects concurrent cold starts and releases on process exit.
-    engine = None
-    try:
+    owned = index is None
+    if owned:
         async with _filesystem_turn(str(cache), "ledger-recall"):
-            engine = EmbeddingEngine(config)
-            # The supplied loopback OpenAI-compatible client bypasses system proxies.
-            # Refuse redirects, even if a future SDK changes its redirect default.
-            _configure_local_client(engine._backend._client)
+            index = LedgerIndex(config)
+    engine = index.engine
+    try:
+        await index.ensure(bodies)
+        async with _filesystem_turn(str(cache), "ledger-recall"):
             indexed = engine.list_content_hashes()
+            if any(indexed.get(k) != k for k in bodies):
+                raise RuntimeError("Ledger changed during retrieval")
             for old in indexed.keys() - bodies.keys():
                 engine.delete_embedding(old)
-            for digest, text in bodies.items():
-                if indexed.get(digest) != digest and not await engine.generate_and_store(digest, text):
-                    raise RuntimeError("Could not index the current ledger paragraph")
             if not buckets:
                 return []
             similarities = dict(await engine.search_similar_strict(
@@ -138,8 +196,8 @@ async def recall(project, records, query, endpoint, cache_dir, reranker=None):
         if reranker is not None:
             rows = await reranker.select(query, rows, engine._backend.generate_async, view.vector_recall_threshold)
     finally:
-        if engine is not None:
-            await engine._backend._client.close()
+        if owned:
+            await index.close()
 
     budget = min(int(limits.get("breath_max_tokens") or 20000), 40000)
     results = []

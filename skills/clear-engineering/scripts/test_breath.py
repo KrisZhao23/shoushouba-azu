@@ -63,6 +63,26 @@ def check_hook(root, ledger, paragraph):
     with patch.dict(sys.modules, ledger_worker=SimpleNamespace(client_recall=client)):
         hit, = breath.ombre_recall(args, root, event["prompt"])
         assert hit["text"] == paragraph
+        event["prompt"] = "请开新窗口测试一下自动召回"
+        assert not breath.ombre_recall(args, root, event["prompt"])
+        event["prompt"] = "测试一下自动召回，馆际借展的天文底片怎么运输？"
+        assert breath.ombre_recall(args, root, event["prompt"]) == [hit]
+
+    # A separate Skill and worker installation need not share a parent.
+    (root / "ledger_worker.py").write_text(
+        "def client_recall(descriptor, project, records, query):\n"
+        "    return records[:1]\n", encoding="utf-8")
+    handoff = ["--handoff", "馆际借展的天文底片怎么运输？", "--worker", str(args.worker)]
+    assert invoke(root, "breath.py", *handoff).returncode == 2
+    handoff.extend(["--ombre-src", str(root)])
+    for project in (root.parent, root):
+        args.worker.write_text(json.dumps({"project": str(project)}), encoding="utf-8")
+        result = invoke(root, "breath.py", *handoff)
+        data = json.loads(result.stdout)
+        if project != root:
+            assert result.returncode == 1 and data["status"] == "unavailable" and not data["matches"]
+        else:
+            assert result.returncode == 0 and data["matches"][0]["text"] == paragraph
 
 
 def run():
