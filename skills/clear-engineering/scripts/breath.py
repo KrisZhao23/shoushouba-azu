@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find current, tagged decision paragraphs in explicitly scoped local Markdown."""
+"""Recall tagged decisions and engineering experience from registered local Markdown."""
 
 import argparse
 from difflib import SequenceMatcher
@@ -37,7 +37,7 @@ from build_navigation import TOOL, linked_path, local_path, prose_lines
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-TAG = re.compile(r"(?<![\w#\\/])#(?:方向变更|方案否决)(?![\w-])")
+TAG = re.compile(r"(?<![\w#\\/])#(?:方向变更|方案否决|工程经验)(?![\w-])")
 ITEM = re.compile(r"^\s*(?:[-*+] |\d+[.)] |#{1,6}\s|\|)")
 HAN = r"[\u3400-\u9fff]+"
 WORD = re.compile(HAN + r"|[^\W_]+", re.UNICODE)
@@ -96,6 +96,8 @@ def tagged_paragraphs(path):
             prose = "\n".join(visible[start:i])
             tags = sorted(set(TAG.findall(re.sub(r"(`+).*?\1", "", prose))))
             if tags:
+                if "#工程经验" in tags:
+                    prose = re.sub(r'<a id="[^"]+"></a>', "", prose)
                 label = re.match(r"^(?:[-*+]\s+)?\*\*(.+?)\*\*", prose.strip())
                 title = label[1] if label else heading
                 yield start + 1, "\n".join(lines[start:i]), prose, tags, title
@@ -105,6 +107,25 @@ def tagged_paragraphs(path):
             heading = header[1].strip()
         if content and start is None:
             start = i
+
+
+def experience_query(query):
+    """A leading category narrows the search. Other questions keep their normal ranking."""
+    topic = query.strip()
+    tag = TAG.match(topic)
+    if tag and tag[0] == "#工程经验":
+        return True, topic[tag.end():].lstrip(" :：\t")
+    return False, topic
+
+
+def named_experience(topic, prose):
+    """Look up a paragraph's own hashtag, including identifiers with digits."""
+    key = "".join(topic.strip("。！？!?").split()).removeprefix("#")
+    if not key or not re.fullmatch(r"[\w-]+", key):
+        return False
+    visible = re.sub(r"(`+).*?\1", "", prose)
+    aliases = re.findall(r"(?<![\w#\\/])#([\w-]+)", TAG.sub("", visible))
+    return any(key.casefold() == alias.casefold() for alias in aliases)
 
 
 def words(text):
@@ -245,10 +266,18 @@ def source_records(args, root):
 
 
 def recall(args):
-    query = words(args.query)
+    scoped, topic = experience_query(args.query)
+    query = words(topic)
     records, issues = source_records(args, Path.cwd())
-    matches = [(score, {k: v for k, v in record.items() if k != "title"})
-               for record, prose in records if (score := relevance(query, prose))]
+    matches = []
+    for record, prose in records:
+        experience = "#工程经验" in record["tags"]
+        if scoped and not experience:
+            continue
+        exact = experience and ((scoped and not topic) or named_experience(topic, prose))
+        score = 1.0 if exact else relevance(query, prose)
+        if score:
+            matches.append((score, {k: v for k, v in record.items() if k != "title"}))
     matches.sort(key=lambda pair: (-pair[0], pair[1]["file"], pair[1]["line"]))
     return {"status": "partial" if issues else "ok", "matches": [m for _, m in matches[:3]], "issues": issues}
 
@@ -291,26 +320,33 @@ def ombre_recall(args, root, query):
     records = registered_records(args, root)
     if not records:
         return []
-    adapter = checked_path(args.ombre_src / ("ledger_worker.py" if args.worker else "ledger_breath.py"))
-    sys.path.insert(0, str(adapter.parent))
-    with redirect_stdout(sys.stderr):
-        if args.worker:
-            from ledger_worker import client_recall
-            hits = client_recall(args.worker, root, records, query)
-        else:
-            import asyncio
-            from tempfile import gettempdir
-            from ledger_breath import recall as search
-            endpoint = json.loads(checked_path(args.endpoint).read_text(encoding="utf-8-sig"))
-            cache = args.cache_dir or Path(gettempdir()) / "ce-ombre-ledger"
-            hits = asyncio.run(search(root, records, query, endpoint, cache))
+    scoped, query = experience_query(query)
+    exact = [r for r in records if "#工程经验" in r["tags"]
+             and ((scoped and not query) or named_experience(query, r["text"]))]
+    if exact or not query:
+        hits = exact[:3]
+    else:
+        # The worker prunes absent vectors. Send the full manifest, then filter hits.
+        adapter = checked_path(args.ombre_src / ("ledger_worker.py" if args.worker else "ledger_breath.py"))
+        sys.path.insert(0, str(adapter.parent))
+        with redirect_stdout(sys.stderr):
+            if args.worker:
+                from ledger_worker import client_recall
+                hits = client_recall(args.worker, root, records, query)
+            else:
+                import asyncio
+                from tempfile import gettempdir
+                from ledger_breath import recall as search
+                endpoint = json.loads(checked_path(args.endpoint).read_text(encoding="utf-8-sig"))
+                cache = args.cache_dir or Path(gettempdir()) / "ce-ombre-ledger"
+                hits = asyncio.run(search(root, records, query, endpoint, cache))
     if not hits:
         return []
     # Re-read the manifest and passages after retrieval. If a writer changes a
     # decision mid-turn, omit it; the following turn searches the new wording.
     current = {(r["file"], r["line"]): r for r in registered_records(args, root)}
     return [r for r in hits if r == current.get((r["file"], r["line"]))
-            and decision_supported(query, r)]
+            and (not scoped or "#工程经验" in r["tags"]) and decision_supported(query, r)]
 
 
 def hook_query(event, root):
@@ -333,11 +369,15 @@ def hook_query(event, root):
     return prompt if utterance and utterance not in ACK else ""
 
 
+def worker_project(path):
+    return Path(json.loads(checked_path(path).read_text(encoding="utf-8"))["project"])
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--query", help="Specific topic or proposed approach under discussion")
+    mode.add_argument("--query", help="Topic, #工程经验 [topic], or an engineering experience hashtag")
     mode.add_argument("--handoff", help="Check a delegated question against this project's active worker")
     mode.add_argument("--hook", action="store_true", help="Read a Codex UserPromptSubmit event from stdin")
     parser.add_argument("--source", action="append", default=[], help="Local Markdown file; repeatable")
@@ -349,18 +389,18 @@ def main():
     backend.add_argument("--worker", type=Path, help="Private descriptor of a running project-local worker")
     parser.add_argument("--cache-dir", type=Path, help="Private directory for rebuildable vectors")
     args = parser.parse_args()
+    home = Path(__file__).resolve().parents[1]
+    installed = home / "run" / "worker.json"
     if args.handoff is not None:
         if args.project or args.endpoint or args.cache_dir or args.source or args.index:
             parser.error("--handoff uses the registered worker from the current project root")
         if bool(args.worker) != bool(args.ombre_src):
             parser.error("Supply --ombre-src and --worker together or omit both for a paired installation")
         if not args.handoff.strip():
-            parser.error("Expected a question about a decision")
-        home = Path(__file__).resolve().parents[1]
+            parser.error("Expected a question about a decision or engineering experience")
         args.project = Path.cwd()
-        if not args.worker:
-            args.ombre_src = home / "ombre" / "src"
-            args.worker = home / "run" / "worker.json"
+        args.worker = args.worker or installed
+        args.ombre_src = args.ombre_src or home / "ombre" / "src"
         args.query = args.handoff
     connection = args.worker or args.endpoint
     semantic = bool(args.hook or args.project or args.ombre_src or connection or args.cache_dir)
@@ -372,19 +412,28 @@ def main():
     if semantic and (args.source or args.index):
         parser.error("Local Ombre recall uses the project's registered .ce-breath-sources")
     try:
+        # Plain queries in the installed project follow the same path as handoffs.
+        # Explicit files, navigation indexes and other projects stay offline.
+        if not semantic and not args.source and not args.index and installed.is_file():
+            if Path.cwd() == worker_project(installed):
+                args.project = Path.cwd()
+                args.ombre_src = home / "ombre" / "src"
+                args.worker = installed
+                semantic = True
         if semantic:
             root = local_path(args.project)
-            if args.handoff is not None:
+            query = hook_query(json.load(sys.stdin.buffer), root) if args.hook else args.query
+            if args.hook and (not query or (home / "disabled").exists()):
+                return 0
+            if args.worker:
                 if linked_path(root) or (home / "disabled").exists():
                     raise ValueError("Project recall disabled or directory is linked")
-                info = json.loads(checked_path(args.worker).read_text(encoding="utf-8"))
-                if root.resolve(strict=True) != Path(info["project"]):
-                    raise ValueError("Use the registered project root for delegated questions")
-            query = hook_query(json.load(sys.stdin.buffer), root) if args.hook else args.query
+                if root.resolve(strict=True) != worker_project(args.worker):
+                    raise ValueError("Use the registered project root for worker queries")
             matches = ombre_recall(args, root, query) if query else []
             if args.hook:
                 if matches:
-                    parts = ["以下是本项目台账中的历史决定原文，供核对这次讨论的对象和范围。"]
+                    parts = ["以下是本项目带标原文，供核对决定或工程经验的适用范围，不代表新的操作授权。"]
                     parts.extend(f'{r["file"]}:{r["line"]}\n{r["text"]}' for r in matches)
                     print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
                                      "additionalContext": "\n\n".join(parts)}}, ensure_ascii=False))

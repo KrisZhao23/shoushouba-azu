@@ -85,6 +85,59 @@ def check_hook(root, ledger, paragraph):
             assert result.returncode == 0 and data["matches"][0]["text"] == paragraph
 
 
+def check_experience(root, ledger):
+    # A paired installation and a project with two explicitly listed sources.
+    import shutil
+    agents = root / "AGENTS.md"
+    manifest = root / ".ce-breath-sources"
+    note = '- <a id="lens"></a>**镜片结露。** #工程经验 #镜片17 温度稳定后再开盖。'
+    agents.write_text(note + "\n\n示例 `#工程经验`\n\n#工程经验草案\n", encoding="utf-8")
+    assert not recall(root, "#工程经验")
+    manifest.write_text(ledger.name + "\nAGENTS.md\n", encoding="utf-8")
+    assert [r["text"] for r in recall(root, "#工程经验")] == [note]
+    assert recall(root, "镜片 17")[0]["text"] == note
+    assert not recall(root, "#工程经验", "--source", ledger.name)
+    assert not recall(root, "#工程经验 馆际借展的天文底片还放蓝框运输吗？")
+
+    home = root / "paired"
+    scripts = home / "scripts"
+    adapter = home / "ombre" / "src"
+    worker = home / "run" / "worker.json"
+    for path in (scripts, adapter, worker.parent):
+        path.mkdir(parents=True)
+    for name in ("breath.py", "build_navigation.py"):
+        shutil.copyfile(SCRIPTS / name, scripts / name)
+    worker.write_text(json.dumps({"project": str(root)}), encoding="utf-8")
+    (adapter / "ledger_worker.py").write_text(
+        "def client_recall(descriptor, project, records, query):\n"
+        "    assert query == '开盖前要注意什么？'\n"
+        "    assert {r['file'] for r in records} == {'AGENTS.md', 'decisions.md'}\n"
+        "    return records\n", encoding="utf-8")
+
+    def call(*args, prompt=None, code=0):
+        event = dict(hook_event_name="UserPromptSubmit", cwd=str(root), prompt=prompt)
+        result = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", str(scripts / "breath.py"), *args],
+                                cwd=root, input=json.dumps(event).encode(), capture_output=True, timeout=10)
+        assert result.returncode == code, (result.stderr, result.stdout)
+        return json.loads(result.stdout) if result.stdout else {}
+
+    hook = ["--hook", "--project", str(root), "--worker", str(worker), "--ombre-src", str(adapter)]
+    question = "#工程经验 开盖前要注意什么？"
+    for mode in ("--query", "--handoff"):
+        hit, = call(mode, question)["matches"]
+        assert hit["text"] == note and hit["title"] == "镜片结露。"
+    for prompt in (question, "#镜片17", "#工程经验"):
+        context = call(*hook, prompt=prompt)["hookSpecificOutput"]["additionalContext"]
+        assert f"AGENTS.md:1\n{note}" in context and "decisions.md" not in context
+    worker.write_text(json.dumps({"project": str(root.parent)}), encoding="utf-8")
+    assert not call(*hook, prompt="#镜片17", code=1)
+    worker.write_text(json.dumps({"project": str(root)}), encoding="utf-8")
+    (home / "disabled").touch()
+    assert not call(*hook, prompt="#工程经验")
+    assert not call("--handoff", "#镜片17", code=1)["matches"]
+    manifest.write_text(ledger.name + "\n", encoding="utf-8")
+
+
 def run():
     with tempfile.TemporaryDirectory(prefix="ce-breath-") as folder:
         root = Path(folder)
@@ -109,6 +162,7 @@ def run():
         )
         (root / ".ce-breath-sources").write_text(ledger.name + "\n", encoding="utf-8")
         check_hook(root, ledger, cn)
+        check_experience(root, ledger)
         # Unlisted files must stay out, even when the query matches their marked text.
         (root / "unlisted.md").write_text(
             "The museum withdrew copper wire from floor lights. #方案否决\n", encoding="utf-8",

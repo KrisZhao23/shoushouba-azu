@@ -277,6 +277,9 @@ async def serve(args):
             server.token = secrets.token_hex(32)
             server.running = True
             config = ledger_config(project, endpoint, args.cache_dir)
+            # Long paragraphs can take more than 5s on CPU. The shared fill has 90s,
+            # while each interactive request still stops waiting after 3.5s.
+            config["embedding"]["timeout_seconds"] = 30
             async with _filesystem_turn(config["buckets_dir"], "ledger-recall"):
                 index = LedgerIndex(config)
             service = ProjectRecall(project, endpoint, args, index, reranker, read_records)
