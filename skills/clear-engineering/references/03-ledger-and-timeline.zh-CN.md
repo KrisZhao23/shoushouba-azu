@@ -88,6 +88,16 @@
 
 项目根目录可用 `.ce-breath-sources` 列出来源，每行一个台账相对路径。也可用 `--source FILE` 指定一个或多个来源（每个文件写一次），或用 `--index NAV_JSON` 指向现有导航索引。
 
+在可复用的工程经验原段标 `#工程经验`。默认查询、跨窗回查和已启用的提问钩子还会在本地查找[随包中文主文](../SKILL.zh-CN.md)与可选的用户调度手册 `~/.codex/skills/task-orchestrator/SKILL.md` 中的带标原段。双语主文只取中文一份。指定 `--source` 或 `--index` 后仅查指定来源。
+
+派单前由调度者主动调用 [breath](../scripts/breath.py)。在项目根目录运行下面的命令，把虚构示例换成脱敏拟单，保留首句。客户端只将首句后的内容交给项目检索，`dispatch_check` 单列主文反查原段。普通提问不会触发这一步。
+
+```text
+python -B "<技能目录>/scripts/breath.py" --handoff "不清楚授权的时候先看调度手册。馆际借展的天文底片拟用蓝框运输，请核对包装要求。"
+```
+
+外置检索进程需同时加上 `--ombre-src "<Ombre 目录>/src" --worker "<私有目录>/worker.json"`。未配对时，`scope=handbook-only` 表示只查了公共手册。已配对的拟单遇到超时或 HTTP 503，会先复核项目归属与停用状态，再按当前项目清单做文字查找。此时 `status=partial`、`scope=project-text-only`，保留报错和非零退出码。请按 `matches` 中的出处核对原文。方法提醒本身不能证明拟单符合项目约定。
+
 要让 Codex 在聊天中自动回查，先启用 Python 3.11 虚拟环境，取 P0lar1zzZ 的 Ombre-Brain 固定版本。
 
 ```

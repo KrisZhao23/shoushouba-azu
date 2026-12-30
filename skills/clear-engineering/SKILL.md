@@ -31,7 +31,7 @@ Verify important claims that affect the current choice. Distinguish proposals, a
 
 ## Use judgment to shape design
 
-Establish the intended result, what counts as achieving it, and the constraints that must hold from the user's requirements and the reported problem. Once there is a candidate approach, check it against the actual usage conditions affected by this change: **could it follow its design and still fail those commitments?** Use the answer to confirm or revise the approach and how it is verified. Do not derive completion criteria from your repair checklist or what the implementation already happens to do.
+Establish the intended result, what counts as achieving it, and the constraints that must hold from the user's requirements and the reported problem. As soon as you have a candidate approach, check it against the actual usage conditions affected by this change. **Could the approach follow its design and still fail those commitments? What would someone following these words do? Would that still be right under current conditions?** Use the answers to confirm or revise the approach and how to verify it before committing to a plan, writing instructions others will follow, or assigning work. Do not derive completion criteria from your repair checklist or what the implementation already happens to do.
 
 Explain how the parts cooperate rather than dividing modules by departments, directories, or terminology first. Shared constraints need coordination; genuinely independent changes need understandable places to occur. Coordination does not require a single module, and an independent place to change does not require a new interface or service.
 

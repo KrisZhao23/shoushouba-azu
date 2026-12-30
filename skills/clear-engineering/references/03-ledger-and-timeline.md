@@ -88,6 +88,16 @@ When a proposed step depends on an assumption the current material leaves open, 
 
 The optional project-root file `.ce-breath-sources` lists one relative ledger path per line. To select sources directly, pass `--source FILE` (repeatable) or `--index NAV_JSON` for an existing navigation index.
 
+Mark a reusable engineering lesson with `#工程经验` in its original paragraph. Default queries, handoffs and enabled prompt hooks also search tagged paragraphs locally in the [bundled Chinese guide](../SKILL.zh-CN.md) and the optional user handbook at `~/.codex/skills/task-orchestrator/SKILL.md`. The Chinese copy supplies the shared passage once for both languages. Explicit `--source` and `--index` searches stay within the selected sources.
+
+Before assigning work, the coordinator explicitly runs [breath](../scripts/breath.py) from the project root. Keep the opening sentence and replace the fictional example with a sanitized draft. Only the remaining text goes to project search. The guide's original review prompt appears separately as `dispatch_check`. Ordinary user prompts do not trigger this step.
+
+```text
+python -B "<skill>/scripts/breath.py" --handoff "If authorization is unclear, check the coordination handbook first. We plan to ship the glass negatives in blue trays. Check the packing requirements."
+```
+
+For a separately installed worker, also pass `--ombre-src "<ombre-checkout>/src" --worker "<private-dir>/worker.json"`. With no paired project, `scope=handbook-only` means only shared guides were searched. If a paired draft times out or receives HTTP 503, the client rechecks the pairing and disabled state before searching the current project's registered text. It reports `status=partial`, `scope=project-text-only`, the error and a nonzero exit code. Check the sources behind the `matches`. The method reminder alone cannot establish that the proposal meets project requirements.
+
 For automatic recall, use an activated Python 3.11 environment and a pinned checkout of P0lar1zzZ’s Ombre-Brain.
 
 ```

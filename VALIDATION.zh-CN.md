@@ -6,6 +6,8 @@
 
 ## 当前依据
 
+- [派单前回查测试](skills/clear-engineering/scripts/test_breath.py)使用虚构观测站、随包[带标主文](skills/clear-engineering/SKILL.zh-CN.md)副本和模拟检索进程。[调度手册](handbook/coordination.zh-CN.md)中英文首句均能单列 `dispatch_check`，保留原文和位置。已覆盖普通提问、空拟单、撤标、未配对与嵌套项目、指定来源、停用、超时、HTTP 503、请求被拒及配对失效。文字查找保留原错误及非零退出码。本组测试没有运行真实模型，也未衡量调度者遵守规则的频率。
+
 - [breath 测试](skills/clear-engineering/scripts/test_breath.py)在隔离用户目录的 `~/.codex/skills/task-orchestrator/SKILL.md` 放置虚构的观测站手册。默认 `--query`、`--handoff` 和模拟提问事件均能同时找回手册带标原段与项目结果。在未配对目录和嵌套项目中，同一问题只返回手册原段。测试核对了原路径、行号和正文，覆盖撤标、去重、指定文件和索引、停用回查。工具不会安装手册。
 - [breath 回归](skills/clear-engineering/scripts/test_breath.py)在 `.ce-breath-sources` 中将 `AGENTS.md` 与台账并列登记后，才查到该文件中的虚构 `#工程经验` 条目。类别、别名、指定来源、项目不匹配和停用钩子检查通过。配对的检索进程使用测试替身时，`--query`、`--handoff` 与提问钩子返回同一原段。
 - [检索进程](integrations/ombre-brain/ledger_worker.py)隔离测试中，模拟向量计算耗时 5.6 秒。首次请求结束等待，后台更新完成，第二次查询返回原段。后台更新总时限为 90 秒，其中单次向量请求限时 30 秒，交互请求的等待上限仍为 3.5 秒。

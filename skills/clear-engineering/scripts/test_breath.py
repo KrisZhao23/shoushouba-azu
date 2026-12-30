@@ -93,9 +93,13 @@ def check_experience(root, ledger):
     manifest = root / ".ce-breath-sources"
     note = '- <a id="lens"></a>**镜片结露。** #工程经验 #镜片17 温度稳定后再开盖。'
     agents.write_text(note + "\n\n示例 `#工程经验`\n\n#工程经验草案\n", encoding="utf-8")
-    assert not recall(root, "#工程经验")
+    # The only default experience before registration is the bundled method.
+    method, = recall(root, "#工程经验")
+    bundled = SCRIPTS.parent / "SKILL.zh-CN.md"
+    assert Path(method["file"]) == bundled and "候选做法" in method["text"]
+    assert method["text"] == bundled.read_text(encoding="utf-8").splitlines()[method["line"] - 1]
     manifest.write_text(ledger.name + "\nAGENTS.md\n", encoding="utf-8")
-    assert [r["text"] for r in recall(root, "#工程经验")] == [note]
+    assert [r["text"] for r in recall(root, "#工程经验")] == [note, method["text"]]
     assert recall(root, "镜片 17")[0]["text"] == note
     assert not recall(root, "#工程经验", "--source", ledger.name)
     assert not recall(root, "#工程经验 馆际借展的天文底片还放蓝框运输吗？")
@@ -133,6 +137,12 @@ def check_experience(root, ledger):
     worker.write_text(json.dumps({"project": str(root.parent)}), encoding="utf-8")
     assert not call(*hook, prompt="#镜片17", code=1)
     worker.write_text(json.dumps({"project": str(root)}), encoding="utf-8")
+    # A scripts-only copy can still check the project, but cannot claim a complete draft check.
+    lead = "不清楚授权的时候先看调度手册。"
+    missing = call("--handoff", lead + question, code=1)
+    assert missing["status"] == "partial" and missing["matches"][0]["text"] == note
+    assert "dispatch_check" not in missing
+
     # The optional handbook belongs to the user. Never share a project worker.
     other = root.parent / "other-project"
     nested = root / "nested"
@@ -171,8 +181,65 @@ def check_experience(root, ledger):
     assert not call("--handoff", question, cwd=other)["matches"]
     guide.write_text(shared, encoding="utf-8")
 
+    # Use the packaged method even when the installation is outside the user profile.
+    installed = home / bundled.name
+    shutil.copyfile(bundled, installed)
+    expected = dict(method, file=installed.as_posix())
+    probe = "接手的人照这句话会怎么做，按当前条件还对吗？"
+    for mode in ("--query", "--handoff"):
+        assert call(mode, probe, cwd=other)["matches"] == [expected]
+    context = call(*hook, prompt=probe, cwd=other)["hookSpecificOutput"]["additionalContext"]
+    assert context.count(method["text"]) == 1
+    assert not call("--query", probe, "--source", ledger.name)["matches"]
+    assert not call("--query", probe, "--index", str(index))["matches"]
+    assert not call(*hook, prompt="昨天的派工记录在哪里？", cwd=other)
+
+    for opening in (lead, "If authorization is unclear, check the coordination handbook first."):
+        draft = opening + "\n" + question
+        data = call("--handoff", draft)
+        assert data["dispatch_check"] == expected
+        assert [r["text"] for r in data["matches"]] == [note, shared]
+        for cwd in (other, nested):
+            data = call("--handoff", draft, cwd=cwd)
+            assert data["dispatch_check"] == expected and data["scope"] == "handbook-only"
+            assert [r["text"] for r in data["matches"]] == [shared]
+        assert "dispatch_check" not in call("--query", draft, cwd=other)
+    assert not call("--handoff", lead + "  ", code=2)
+    assert "dispatch_check" not in call("--handoff", question)
+    installed.write_text(method["text"].replace("#工程经验", ""), encoding="utf-8")
+    partial = call("--handoff", lead + question, code=1)
+    assert partial["status"] == "partial" and "dispatch_check" not in partial
+    shutil.copyfile(bundled, installed)
+
+    # Timeouts keep their failure status. Only a paired draft may consult current local text.
+    item = "馆际借展的天文底片还放蓝框运输吗？"
+    external = other / "external.json"
+    external.write_text(json.dumps({"project": str(root)}), encoding="utf-8")
+    for fault in ("TimeoutError('timed out')", "RuntimeError('Ledger worker returned HTTP 503')"):
+        (adapter / "ledger_worker.py").write_text(
+            "def client_recall(descriptor, project, records, query):\n"
+            "    assert query == " + repr(item) + "\n    raise " + fault + "\n", encoding="utf-8")
+        for options in ([], ["--worker", str(external), "--ombre-src", str(adapter)]):
+            data = call("--handoff", lead + item, *options, code=1)
+            assert data["status"] == "partial" and data["scope"] == "project-text-only" and data["issues"]
+            assert data["dispatch_check"] == expected and "天文底片" in data["matches"][0]["text"]
+        assert call("--handoff", item, code=1)["status"] == "unavailable"
+        assert call("--query", item, code=1)["status"] == "unavailable"
+        assert not call(*hook, prompt=item, code=1)
+    (adapter / "ledger_worker.py").write_text(
+        "def client_recall(descriptor, project, records, query):\n"
+        "    raise RuntimeError('Ledger worker returned HTTP 403')\n", encoding="utf-8")
+    assert call("--handoff", lead + item, code=1)["status"] == "unavailable"
+    (adapter / "ledger_worker.py").write_text(
+        "def client_recall(descriptor, project, records, query):\n"
+        "    descriptor.write_text('{}', encoding='utf-8')\n"
+        "    raise TimeoutError('timed out')\n", encoding="utf-8")
+    assert call("--handoff", lead + item, code=1)["status"] == "unavailable"
+    worker.write_text(json.dumps({"project": str(root)}), encoding="utf-8")
+
     (home / "disabled").touch()
     assert not call(*hook, prompt=question, cwd=other)
+    assert "dispatch_check" not in call("--handoff", lead + item, code=1)
     assert not call("--handoff", question, cwd=other, code=1)["matches"]
     guide.unlink()
     assert not call(*hook, prompt="#工程经验")

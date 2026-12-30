@@ -265,21 +265,40 @@ def source_records(args, root):
     return records, issues
 
 
-def recall(args):
+CE_GUIDE = Path(__file__).resolve().parents[1] / "SKILL.zh-CN.md"
+DISPATCH_LEADS = ("不清楚授权的时候先看调度手册。",
+                  "If authorization is unclear, check the coordination handbook first.")
+
+
+def recall(args, *, dispatch=False):
     scoped, topic = experience_query(args.query)
     query = words(topic)
     records, issues = source_records(args, Path.cwd())
     matches = []
+    checks = []
     for record, prose in records:
         experience = "#工程经验" in record["tags"]
         if scoped and not experience:
             continue
         exact = experience and ((scoped and not topic) or named_experience(topic, prose))
-        score = 1.0 if exact else relevance(query, prose)
+        row = {k: v for k, v in record.items() if k != "title"}
+        if experience and record["file"] == CE_GUIDE.as_posix():
+            if dispatch and "反查" in prose and "派工" in prose:
+                checks.append(row)
+                continue
+            # The highlighted questions can follow the introductory sentence.
+            score = 1.0 if exact else max(relevance(query, s.strip(" *")) for s in SENTENCE.split(prose))
+        else:
+            score = 1.0 if exact else relevance(query, prose)
         if score:
-            matches.append((score, {k: v for k, v in record.items() if k != "title"}))
+            matches.append((score, row))
     matches.sort(key=lambda pair: (-pair[0], pair[1]["file"], pair[1]["line"]))
-    return {"status": "partial" if issues else "ok", "matches": [m for _, m in matches[:3]], "issues": issues}
+    if dispatch and len(checks) != 1:
+        issues.append("Expected one tagged dispatch check in the bundled guide")
+    result = {"status": "partial" if issues else "ok", "matches": [m for _, m in matches[:3]], "issues": issues}
+    if dispatch and len(checks) == 1:
+        result["dispatch_check"] = checks[0]
+    return result
 
 
 def registered_records(args, root):
@@ -349,20 +368,28 @@ def ombre_recall(args, root, query):
             and (not scoped or "#工程经验" in r["tags"]) and decision_supported(query, r)]
 
 
-def user_handbook():
-    """The optional user handbook is fixed by the installation, never by a project."""
+def shared_guides():
+    """Use the bundled guide and the optional user handbook, never project-supplied locations."""
+    paths = [CE_GUIDE]
     try:
         home = Path.home()
         if home.is_absolute():
-            return checked_path(home / ".codex" / "skills" / "task-orchestrator" / "SKILL.md")
-    except (OSError, RuntimeError, ValueError):
-        # A missing, linked or non-local handbook must not prevent project lookups.
-        return None
+            paths.append(home / ".codex" / "skills" / "task-orchestrator" / "SKILL.md")
+    except (OSError, RuntimeError):
+        pass
+    for path in paths:
+        try:
+            yield checked_path(path)
+        except (OSError, ValueError):
+            continue
 
 
-def include_handbook(result, handbook, query, root):
-    # Use the same tagged-paragraph matcher without sending shared text to a project index.
-    shared = recall(argparse.Namespace(query=query, source=[handbook], index=[]))
+def include_guides(result, guides, query, root, dispatch):
+    # Keep method reminders out of project retrieval and its result budget.
+    source = argparse.Namespace(query=query, source=guides, index=[])
+    shared = recall(source, dispatch=dispatch)
+    if "dispatch_check" in shared:
+        result["dispatch_check"] = shared["dispatch_check"]
     seen = {(root / row["file"], row["line"]) for row in result["matches"]}
     result["matches"].extend(row for row in shared["matches"]
                              if (Path(row["file"]), row["line"]) not in seen)
@@ -404,11 +431,11 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="Default queries also search tagged passages in ~/.codex/skills/task-orchestrator/SKILL.md "
-               "when present. Use --source or --index to restrict the search.")
+        epilog="Default queries include the bundled SKILL.zh-CN.md and optional user handbook. "
+               "Use --source or --index to restrict the search.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--query", help="Topic, #工程经验 [topic], or an engineering experience hashtag")
-    mode.add_argument("--handoff", help="Check a delegated question against the paired project and optional user handbook")
+    mode.add_argument("--handoff", help="Check a handoff. For a draft, begin with: " + " / ".join(DISPATCH_LEADS))
     mode.add_argument("--hook", action="store_true", help="Read a Codex UserPromptSubmit event from stdin")
     parser.add_argument("--source", action="append", default=[], help="Local Markdown file; repeatable")
     parser.add_argument("--index", action="append", default=[], help="Local c-e navigation JSON; repeatable")
@@ -421,16 +448,22 @@ def main():
     args = parser.parse_args()
     home = Path(__file__).resolve().parents[1]
     installed = home / "run" / "worker.json"
+    dispatch = False
     if args.handoff is not None:
         if args.project or args.endpoint or args.cache_dir or args.source or args.index:
             parser.error("--handoff uses the registered worker from the current project root")
         if bool(args.worker) != bool(args.ombre_src):
             parser.error("Supply --ombre-src and --worker together or omit both for a paired installation")
-        if not args.handoff.strip():
-            parser.error("Expected a question about a decision or engineering experience")
+        args.query = args.handoff.strip()
+        for lead in DISPATCH_LEADS:
+            if args.query.startswith(lead):
+                dispatch = True
+                args.query = args.query[len(lead):].strip()
+                break
+        if not args.query:
+            parser.error("Expected a draft or a question about a decision or engineering experience")
         if args.worker:
             args.project = Path.cwd()
-        args.query = args.handoff
     connection = args.worker or args.endpoint
     semantic = bool(args.hook or args.project or args.ombre_src or connection or args.cache_dir)
     if semantic and not (args.project and args.project.is_absolute() and args.ombre_src
@@ -443,13 +476,13 @@ def main():
     try:
         default = not semantic and not args.source and not args.index
         disabled = (home / "disabled").exists()
-        handbook = None
+        guides = []
         if not disabled and (default or args.hook or args.handoff is not None):
-            handbook = user_handbook()
+            guides = list(shared_guides())
         query, project = args.query, True
         if args.hook:
             query, project = hook_query(json.load(sys.stdin.buffer), local_path(args.project))
-            if disabled or not query or (not project and not handbook):
+            if disabled or not query or (not project and not guides):
                 return 0
         if default:
             if args.handoff is not None and disabled:
@@ -460,10 +493,10 @@ def main():
                 args.worker = installed
                 semantic = True
             elif args.handoff is not None:
-                if not handbook:
+                if not guides:
                     raise ValueError("Use the registered project root for worker queries")
                 project = False
-            elif handbook and not (Path.cwd() / ".ce-breath-sources").exists():
+            elif guides and not (Path.cwd() / ".ce-breath-sources").exists():
                 project = False
 
         result = {"status": "ok", "matches": [], "issues": []}
@@ -476,11 +509,24 @@ def main():
                     raise ValueError("Project recall disabled or directory is linked")
                 if root.resolve(strict=True) != worker_project(args.worker):
                     raise ValueError("Use the registered project root for worker queries")
-            result["matches"] = ombre_recall(args, root, query) if query else []
+            try:
+                result["matches"] = ombre_recall(args, root, query) if query else []
+            except (TimeoutError, RuntimeError) as exc:
+                # A draft can use current local text only while the same project is still paired.
+                if not dispatch or (isinstance(exc, RuntimeError) and str(exc) != "Ledger worker returned HTTP 503"):
+                    raise
+                if (home / "disabled").exists() or linked_path(root) or root != worker_project(args.worker):
+                    raise
+                result = recall(args)
+                result.update(status="partial", scope="project-text-only")
+                result["issues"].insert(0, f"Project search incomplete ({exc}). Check local text matches at source.")
         else:
             result = recall(args)
-        if handbook:
-            include_handbook(result, handbook, query, root)
+        if guides:
+            include_guides(result, guides, query, root, dispatch)
+        elif dispatch:
+            result["status"] = "partial"
+            result["issues"].append("The bundled dispatch check is unavailable")
         if args.hook:
             if result["matches"]:
                 parts = ["以下是带标原文，供核对决定或工程经验的适用范围，不代表新的操作授权。"]
