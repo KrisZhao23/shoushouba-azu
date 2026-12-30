@@ -6,6 +6,7 @@
 
 ## 当前依据
 
+- [breath 测试](skills/clear-engineering/scripts/test_breath.py)在隔离用户目录的 `~/.codex/skills/task-orchestrator/SKILL.md` 放置虚构的观测站手册。默认 `--query`、`--handoff` 和模拟提问事件均能同时找回手册带标原段与项目结果。在未配对目录和嵌套项目中，同一问题只返回手册原段。测试核对了原路径、行号和正文，覆盖撤标、去重、指定文件和索引、停用回查。工具不会安装手册。
 - [breath 回归](skills/clear-engineering/scripts/test_breath.py)在 `.ce-breath-sources` 中将 `AGENTS.md` 与台账并列登记后，才查到该文件中的虚构 `#工程经验` 条目。类别、别名、指定来源、项目不匹配和停用钩子检查通过。配对的检索进程使用测试替身时，`--query`、`--handoff` 与提问钩子返回同一原段。
 - [检索进程](integrations/ombre-brain/ledger_worker.py)隔离测试中，模拟向量计算耗时 5.6 秒。首次请求结束等待，后台更新完成，第二次查询返回原段。后台更新总时限为 90 秒，其中单次向量请求限时 30 秒，交互请求的等待上限仍为 3.5 秒。
 - [原文查找回归](skills/clear-engineering/scripts/test_breath.py)用虚构的中英文决定运行实际命令，核对编辑、移动、撤标后返回的原文和位置，也检查项目边界，以及检索过程中原文发生变化的情况。新增用例验证了 `--handoff` 拒绝其他项目的检索进程，泛问召回测试时过滤无关原段，明确提到对象时保留命中。

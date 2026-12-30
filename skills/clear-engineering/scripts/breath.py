@@ -349,24 +349,51 @@ def ombre_recall(args, root, query):
             and (not scoped or "#工程经验" in r["tags"]) and decision_supported(query, r)]
 
 
+def user_handbook():
+    """The optional user handbook is fixed by the installation, never by a project."""
+    try:
+        home = Path.home()
+        if home.is_absolute():
+            return checked_path(home / ".codex" / "skills" / "task-orchestrator" / "SKILL.md")
+    except (OSError, RuntimeError, ValueError):
+        # A missing, linked or non-local handbook must not prevent project lookups.
+        return None
+
+
+def include_handbook(result, handbook, query, root):
+    # Use the same tagged-paragraph matcher without sending shared text to a project index.
+    shared = recall(argparse.Namespace(query=query, source=[handbook], index=[]))
+    seen = {(root / row["file"], row["line"]) for row in result["matches"]}
+    result["matches"].extend(row for row in shared["matches"]
+                             if (Path(row["file"]), row["line"]) not in seen)
+    if shared["issues"]:
+        result["status"] = "partial"
+        result["issues"].extend(shared["issues"])
+
+
 def hook_query(event, root):
+    """Return the prompt and whether it may use this project's worker."""
     if event.get("hook_event_name") != "UserPromptSubmit":
-        return ""
+        return "", False
     cwd = event.get("cwd")
     prompt = event.get("prompt")
     if not isinstance(cwd, str) or not Path(cwd).is_absolute() or not isinstance(prompt, str):
         raise ValueError("Invalid UserPromptSubmit payload")
     cwd = local_path(cwd)
-    if not cwd.is_relative_to(root) or linked_path(cwd) or not cwd.is_dir():
-        return ""
-    while cwd != root:
-        if (cwd / ".git").exists() or (cwd / ".ce-breath-sources").exists():
-            return ""
-        cwd = cwd.parent
+    if linked_path(cwd) or not cwd.is_dir():
+        return "", False
     # A bare acknowledgement has no new subject. Never strip a prefix from
     # a real proposal such as “继续用原来的数据库？”.
     utterance = prompt.strip().strip("。！？!?.,，…").strip().casefold()
-    return prompt if utterance and utterance not in ACK else ""
+    if not utterance or utterance in ACK:
+        return "", False
+    if not cwd.is_relative_to(root):
+        return prompt, False
+    while cwd != root:
+        if (cwd / ".git").exists() or (cwd / ".ce-breath-sources").exists():
+            return prompt, False
+        cwd = cwd.parent
+    return prompt, True
 
 
 def worker_project(path):
@@ -375,10 +402,13 @@ def worker_project(path):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Default queries also search tagged passages in ~/.codex/skills/task-orchestrator/SKILL.md "
+               "when present. Use --source or --index to restrict the search.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--query", help="Topic, #工程经验 [topic], or an engineering experience hashtag")
-    mode.add_argument("--handoff", help="Check a delegated question against this project's active worker")
+    mode.add_argument("--handoff", help="Check a delegated question against the paired project and optional user handbook")
     mode.add_argument("--hook", action="store_true", help="Read a Codex UserPromptSubmit event from stdin")
     parser.add_argument("--source", action="append", default=[], help="Local Markdown file; repeatable")
     parser.add_argument("--index", action="append", default=[], help="Local c-e navigation JSON; repeatable")
@@ -398,9 +428,8 @@ def main():
             parser.error("Supply --ombre-src and --worker together or omit both for a paired installation")
         if not args.handoff.strip():
             parser.error("Expected a question about a decision or engineering experience")
-        args.project = Path.cwd()
-        args.worker = args.worker or installed
-        args.ombre_src = args.ombre_src or home / "ombre" / "src"
+        if args.worker:
+            args.project = Path.cwd()
         args.query = args.handoff
     connection = args.worker or args.endpoint
     semantic = bool(args.hook or args.project or args.ombre_src or connection or args.cache_dir)
@@ -412,35 +441,53 @@ def main():
     if semantic and (args.source or args.index):
         parser.error("Local Ombre recall uses the project's registered .ce-breath-sources")
     try:
-        # Plain queries in the installed project follow the same path as handoffs.
-        # Explicit files, navigation indexes and other projects stay offline.
-        if not semantic and not args.source and not args.index and installed.is_file():
-            if Path.cwd() == worker_project(installed):
+        default = not semantic and not args.source and not args.index
+        disabled = (home / "disabled").exists()
+        handbook = None
+        if not disabled and (default or args.hook or args.handoff is not None):
+            handbook = user_handbook()
+        query, project = args.query, True
+        if args.hook:
+            query, project = hook_query(json.load(sys.stdin.buffer), local_path(args.project))
+            if disabled or not query or (not project and not handbook):
+                return 0
+        if default:
+            if args.handoff is not None and disabled:
+                raise ValueError("Project recall disabled")
+            if installed.is_file() and Path.cwd() == worker_project(installed):
                 args.project = Path.cwd()
                 args.ombre_src = home / "ombre" / "src"
                 args.worker = installed
                 semantic = True
-        if semantic:
-            root = local_path(args.project)
-            query = hook_query(json.load(sys.stdin.buffer), root) if args.hook else args.query
-            if args.hook and (not query or (home / "disabled").exists()):
-                return 0
+            elif args.handoff is not None:
+                if not handbook:
+                    raise ValueError("Use the registered project root for worker queries")
+                project = False
+            elif handbook and not (Path.cwd() / ".ce-breath-sources").exists():
+                project = False
+
+        result = {"status": "ok", "matches": [], "issues": []}
+        root = local_path(args.project) if semantic else Path.cwd()
+        if not project:
+            result["scope"] = "handbook-only"
+        elif semantic:
             if args.worker:
-                if linked_path(root) or (home / "disabled").exists():
+                if linked_path(root) or disabled:
                     raise ValueError("Project recall disabled or directory is linked")
                 if root.resolve(strict=True) != worker_project(args.worker):
                     raise ValueError("Use the registered project root for worker queries")
-            matches = ombre_recall(args, root, query) if query else []
-            if args.hook:
-                if matches:
-                    parts = ["以下是本项目带标原文，供核对决定或工程经验的适用范围，不代表新的操作授权。"]
-                    parts.extend(f'{r["file"]}:{r["line"]}\n{r["text"]}' for r in matches)
-                    print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
-                                     "additionalContext": "\n\n".join(parts)}}, ensure_ascii=False))
-                return 0
-            result = {"status": "ok", "matches": matches, "issues": []}
+            result["matches"] = ombre_recall(args, root, query) if query else []
         else:
             result = recall(args)
+        if handbook:
+            include_handbook(result, handbook, query, root)
+        if args.hook:
+            if result["matches"]:
+                parts = ["以下是带标原文，供核对决定或工程经验的适用范围，不代表新的操作授权。"]
+                parts.extend(f'{r["file"]}:{r["line"]}\n{r["text"]}' for r in result["matches"])
+                print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+                                 "additionalContext": "\n\n".join(parts)}}, ensure_ascii=False))
+            return 0
     except Exception as exc:
         if args.hook:
             print(f"Local ledger recall unavailable ({type(exc).__name__}).", file=sys.stderr)

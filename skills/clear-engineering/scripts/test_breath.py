@@ -1,10 +1,12 @@
 """Exercise the public breath command against fictional ledgers in a temporary project."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -30,18 +32,17 @@ def check_hook(root, ledger, paragraph):
     # Model-free race check: an editor withdraws a tag while search is running.
     from argparse import Namespace
     import breath
-    from unittest.mock import patch
     from types import SimpleNamespace
 
     args = Namespace(source=[], index=[], ombre_src=root, endpoint=root / "local.json", cache_dir=root, worker=None)
     (root / "ledger_breath.py").touch()
     args.endpoint.write_text("{}", encoding="utf-8")
     event = dict(hook_event_name="UserPromptSubmit", cwd=str(root), prompt="current question")
-    assert breath.hook_query(event, root) == event["prompt"]
-    assert not breath.hook_query(dict(event, cwd=str(root.parent)), root)
-    assert not breath.hook_query(dict(event, hook_event_name="Stop"), root)
-    assert not breath.hook_query(dict(event, prompt="继续。"), root)
-    assert breath.hook_query(dict(event, prompt="继续用原来的数据库？"), root)
+    assert breath.hook_query(event, root) == (event["prompt"], True)
+    assert breath.hook_query(dict(event, cwd=str(root.parent)), root) == (event["prompt"], False)
+    assert breath.hook_query(dict(event, hook_event_name="Stop"), root) == ("", False)
+    assert breath.hook_query(dict(event, prompt="继续。"), root) == ("", False)
+    assert breath.hook_query(dict(event, prompt="继续用原来的数据库？"), root) == ("继续用原来的数据库？", True)
     original = ledger.read_text(encoding="utf-8")
 
     async def search(project, records, query, endpoint, cache):
@@ -114,10 +115,10 @@ def check_experience(root, ledger):
         "    assert {r['file'] for r in records} == {'AGENTS.md', 'decisions.md'}\n"
         "    return records\n", encoding="utf-8")
 
-    def call(*args, prompt=None, code=0):
-        event = dict(hook_event_name="UserPromptSubmit", cwd=str(root), prompt=prompt)
+    def call(*args, prompt=None, code=0, cwd=root):
+        event = dict(hook_event_name="UserPromptSubmit", cwd=str(cwd), prompt=prompt)
         result = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", str(scripts / "breath.py"), *args],
-                                cwd=root, input=json.dumps(event).encode(), capture_output=True, timeout=10)
+                                cwd=cwd, input=json.dumps(event).encode(), capture_output=True, timeout=10)
         assert result.returncode == code, (result.stderr, result.stdout)
         return json.loads(result.stdout) if result.stdout else {}
 
@@ -132,15 +133,59 @@ def check_experience(root, ledger):
     worker.write_text(json.dumps({"project": str(root.parent)}), encoding="utf-8")
     assert not call(*hook, prompt="#镜片17", code=1)
     worker.write_text(json.dumps({"project": str(root)}), encoding="utf-8")
+    # The optional handbook belongs to the user. Never share a project worker.
+    other = root.parent / "other-project"
+    nested = root / "nested"
+    other.mkdir()
+    (nested / ".git").mkdir(parents=True)
+    assert not call(*hook, cwd=other, prompt=question)
+    assert not call("--handoff", question, cwd=other, code=1)["matches"]
+    guide = root.parent / ".codex/skills/task-orchestrator/SKILL.md"
+    guide.parent.mkdir(parents=True)
+    shared = "**开盖前要注意什么？** #工程经验 先盖好观测室的灯罩。"
+    guide.write_text("# Observatory handbook\n\n" + shared + "\n", encoding="utf-8")
+    for mode in ("--query", "--handoff"):
+        own, common = call(mode, question)["matches"]
+        assert own["text"] == note and common["text"] == shared
+        for cwd in (other, nested):
+            result = call(mode, "开盖前要注意什么？", cwd=cwd)
+            hit, = result["matches"]
+            assert result["scope"] == "handbook-only"
+            assert (hit["file"], hit["line"], hit["text"]) == (guide.as_posix(), 3, shared)
+    for cwd in (root, other, nested):
+        context = call(*hook, prompt=question, cwd=cwd)["hookSpecificOutput"]["additionalContext"]
+        assert f"{guide.as_posix()}:3\n{shared}" in context
+        assert (note in context) == (cwd == root)
+    assert not call(*hook, prompt="继续", cwd=other)
+    assert not call("--handoff", question, "--worker", str(worker), "--ombre-src", str(adapter),
+                    cwd=other, code=1)["matches"]
+    assert not call("--query", question, "--source", ledger.name)["matches"]
+    index = other / "index.json"
+    index.write_text(json.dumps(dict(generator="clear-engineering-navigation", schema=1,
+                                     base=str(other), files=[])), encoding="utf-8")
+    assert not call("--query", question, "--index", str(index), cwd=other)["matches"]
+    # Listing this same file in its own directory must not duplicate the hit.
+    (guide.parent / ".ce-breath-sources").write_text("SKILL.md\n", encoding="utf-8")
+    assert len(call("--query", question, cwd=guide.parent)["matches"]) == 1
+    guide.write_text(shared.replace("#工程经验", ""), encoding="utf-8")
+    assert not call("--handoff", question, cwd=other)["matches"]
+    guide.write_text(shared, encoding="utf-8")
+
     (home / "disabled").touch()
+    assert not call(*hook, prompt=question, cwd=other)
+    assert not call("--handoff", question, cwd=other, code=1)["matches"]
+    guide.unlink()
     assert not call(*hook, prompt="#工程经验")
     assert not call("--handoff", "#镜片17", code=1)["matches"]
     manifest.write_text(ledger.name + "\n", encoding="utf-8")
 
 
 def run():
-    with tempfile.TemporaryDirectory(prefix="ce-breath-") as folder:
-        root = Path(folder)
+    with tempfile.TemporaryDirectory(prefix="ce-breath-") as folder, patch.dict(os.environ):
+        # No test should read a real handbook or depend on its presence.
+        os.environ["HOME"] = os.environ["USERPROFILE"] = str(Path(folder).resolve())
+        root = Path(folder).resolve() / "project"
+        root.mkdir()
         ledger = root / "decisions.md"
         cn = "馆际借展的天文底片原定用蓝框运输，现在改用泡棉内衬。 #方向变更"
         en = ("The observatory withdrew its plan to send telescope alarms by fax. "
